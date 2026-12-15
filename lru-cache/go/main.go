@@ -67,7 +67,7 @@ func (c *LRUCache) Len() int {
 }
 
 func (c *LRUCache) Stats() CacheStats {
-	return CacheStats{}
+	return c.stats
 }
 
 func (c *LRUCache) HitRate() float64 {
