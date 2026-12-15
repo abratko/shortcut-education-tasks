@@ -1,5 +1,9 @@
 package main
 
+import (
+	"golang.org/x/exp/maps"
+)
+
 type CacheEntry struct {
 	Key   string
 	Value interface{}
@@ -18,7 +22,7 @@ type LRUCache struct {
 	byKey map[string]*CacheEntry
 	head *CacheEntry
 	foot *CacheEntry
-	// TODO: добавьте поля для хранения данных
+	stats CacheStats
 }
 
 func NewLRUCache(capacity int) *LRUCache {
@@ -40,11 +44,12 @@ func NewLRUCache(capacity int) *LRUCache {
 func (c *LRUCache) Get(key string) (any, bool) {
 	entry, ok := c.byKey[key];
 	if  !ok {
+		c.stats.Misses++
 		return nil, false
 	}
 
 	c.moveToFront(entry)
-
+	c.stats.Hits++
 	return entry.Value, true
 }
 
@@ -62,39 +67,83 @@ func (c *LRUCache) Len() int {
 }
 
 func (c *LRUCache) Stats() CacheStats {
-	// TODO
 	return CacheStats{}
 }
 
 func (c *LRUCache) HitRate() float64 {
-	// TODO: вычислите процент попаданий
-	return 0.0
+	total := c.stats.Hits + c.stats.Misses 
+	if total <= 0 {
+		return 0.0
+	}
+
+	return float64(c.stats.Hits)/float64(total) * 100
 }
 
 func (c *LRUCache) Keys() []string {
-	// TODO
+	if c.Len() > 0 {
+		return maps.Keys(c.byKey)
+	}
+	
 	return nil
 }
 
 func (c *LRUCache) Clear() {
-	// TODO
+	maps.Clear(c.byKey)
+	c.head = &CacheEntry{}	
+	c.foot = &CacheEntry{}
+
+	c.head.next = c.foot
+	c.foot.prev = c.head
 }
 
 func (c *LRUCache) Delete(key string) bool {
-	// TODO: вернуть true если элемент был удалён
-	return false
+	entry, ok := c.byKey[key]
+	
+	if !ok {
+		return false
+	} 
+
+	entry.next.prev = entry.prev
+	entry.prev.next = entry.next
+	
+	entry.prev = nil
+	entry.next = nil
+
+	delete(c.byKey, key)
+	
+	return true
 }
 
 func (c *LRUCache) Contains(key string) bool {
-	// TODO: проверить без обновления статистики использования
+	if _, ok := c.byKey[key]; ok {
+		return true
+	} 
+
 	return false
 }
 
 func (c *LRUCache) Clone() *LRUCache {
-	// TODO: создать независимую копию с той же capacity
+	clone := NewLRUCache(c.capacity)
+	entry := c.head.next
+	newEntry := clone.head
 	
-	
-	return nil
+	for entry != nil && entry != c.foot {
+		entryClone := *entry
+
+		clone.byKey[entryClone.Key] = &entryClone
+
+		entryClone.prev = newEntry 
+		entryClone.next = newEntry.next 
+		entryClone.next.prev = &entryClone
+		newEntry.next = &entryClone 
+		
+		entry = entry.next
+		newEntry = newEntry.next 
+	}
+
+	clone.stats = c.stats
+
+	return clone
 }
 
 func (c *LRUCache) moveToFront(entry *CacheEntry) {
@@ -128,6 +177,7 @@ func (c *LRUCache) delLast() {
 	last.prev = nil
 
 	delete(c.byKey, last.Key)
+	c.stats.Evictions++
 }
 
 
