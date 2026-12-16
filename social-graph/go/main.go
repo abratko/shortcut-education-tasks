@@ -1,80 +1,185 @@
 package main
 
+import (
+	"maps"
+	"slices"
+)
+
 type User struct {
 	ID   int
 	Name string
 }
 
+type LinkType = string
+type UserId = int
+type Users = map[UserId]*User 
+type UserConections = map[UserId]struct{}
+
+type ConRepo = map[UserId]UserConections
+
+type TypedConRepo = map[UserId]map[LinkType]UserConections
+
 type Graph struct {
-	// TODO: добавьте поля для хранения пользователей и связей
+	users Users
+	cons ConRepo
 }
 
 func NewGraph() *Graph {
-	// TODO
-	return nil
+	
+	return &Graph{
+		users: Users{},
+		cons: ConRepo{},
+	}
 }
 
 func (g *Graph) AddUser(id int, name string) {
-	// TODO
+	
+	user := User{
+		ID: id, 
+		Name: name,
+	}
+
+	g.users[user.ID] = &user
+	g.cons[user.ID] = UserConections{}
 }
 
 func (g *Graph) GetUser(id int) (*User, bool) {
-	// TODO
+	user, ok := g.users[id]
+	
+	if ok {
+		return user, true
+	}
+
 	return nil, false
 }
 
 func (g *Graph) AddConnection(fromID, toID int) bool {
 	// TODO: вернуть false если один из пользователей не существует
-	return false
+	if _, ok := g.users[fromID]; !ok {
+		return false
+	}
+
+	if _, ok := g.users[toID]; !ok {
+		return false
+	}
+	
+	g.cons[fromID][toID] = struct{}{}
+
+	return true
 }
 
 func (g *Graph) GetConnections(userID int) []*User {
-	// TODO: вернуть слайс указателей на пользователей
-	return nil
+	userCons, ok := g.cons[userID]
+	if !ok {
+		return nil
+	}
+
+	
+	res := make([]*User, len(userCons))
+	
+	for userID := range userCons {
+		res = append(res, g.users[userID])
+	} 
+
+	return res
 }
 
 func (g *Graph) HasConnection(fromID, toID int) bool {
-	// TODO
-	return false
+	_, ok := g.cons[fromID][toID]
+
+	return ok
 }
 
 func (g *Graph) UserCount() int {
-	return 0
+	return len(g.users)
 }
 
 func (g *Graph) RemoveConnection(fromID, toID int) bool {
-	// TODO: вернуть true если связь была удалена
-	return false
+	if _, ok := g.cons[fromID][toID]; !ok {
+		return false
+	}
+
+	delete(g.cons[fromID], toID)
+	return true
 }
 
 func (g *Graph) RemoveUser(id int) bool {
-	// TODO: удалить пользователя и все его связи
+	if _, ok := g.users[id]; !ok {
+		return false
+	}
+
+	delete(g.users, id)
+	for friendID := range g.cons[id] {
+		delete(g.cons[friendID], id)
+	}
+
+	delete(g.cons, id)
+
 	return false
 }
 
 func (g *Graph) IsMutual(id1, id2 int) bool {
-	// TODO: проверить связь в обе стороны
-	return false
+	_, leftOk := g.cons[id1][id2]
+	_, rightOk := g.cons[id2][id1]
+
+	return leftOk && rightOk
 }
 
 func (g *Graph) ConnectionCount(userID int) int {
-	// TODO
-	return 0
+	return len(g.cons[userID])
 }
 
 func (g *Graph) CommonConnections(id1, id2 int) []*User {
-	// TODO: найти пользователей, с которыми связаны оба
-	return nil
+	if len(g.cons[id1]) > len(g.cons[id2]) {
+		id1, id2 = id2, id1
+	}
+
+	res := make([]*User, 0, len(g.cons[id1]))
+
+	for friendID := range g.cons[id1] {
+		if _, ok := g.cons[id2][friendID]; ok {
+			res = append(res, g.users[friendID])		
+		}
+	}
+
+	if len(res) == 0 {
+		return nil
+	}
+
+	return slices.Clip(res)
 }
 
 func (g *Graph) SuggestConnections(userID int) []*User {
 	// TODO: найти друзей друзей, исключая текущие связи и самого пользователя
-	return nil
+	res := map[UserId]struct{}{}
+
+	for friendID := range g.cons[userID] {
+		for friendFriendID := range g.cons[friendID] {
+			_, isFriend := g.cons[userID][friendFriendID]
+			_, double := res[friendFriendID]
+
+			if !isFriend && friendFriendID != userID && !double {
+				res[friendFriendID] = struct{}{}
+			}
+		} 
+	} 
+
+	if len(res) == 0 {
+		return nil
+	}
+
+	out := make([]*User, len(res))
+	i := 0
+	for id := range res {
+		out[i] = g.users[id] 
+		i++
+	}
+
+	return out
 }
 
 func (g *Graph) GetAllUsers() []*User {
-	// TODO
-	return nil
+	return slices.Collect(maps.Values(g.users))
 }
 
 type Connection interface {
