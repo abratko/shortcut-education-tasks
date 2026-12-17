@@ -14,11 +14,11 @@ func main() {
 	graph.AddConnection(2, 3) // Bob -> Charlie
 
 	if user, ok := graph.GetUser(1); ok {
-		fmt.Printf("User: %s\n", user.Name)
+		fmt.Printf("User: %s\n", user.Name())
 		friends := graph.GetConnections(1)
 		fmt.Printf("Friends: %d\n", len(friends))
 		for _, friend := range friends {
-			fmt.Printf("  - %s\n", friend.Name)
+			fmt.Printf("  - %s\n", friend.Name())
 		}
 	}
 

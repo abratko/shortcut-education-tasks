@@ -2,6 +2,7 @@ package users
 
 import (
 	"errors"
+	"strings"
 	"sync"
 )
 
@@ -10,40 +11,43 @@ type UserDto = map[string]any
 
 type User struct {
 	mu    sync.RWMutex
-	_id   int
-	_name string
+	id   int
+	name string
 }
 
 var ErrInvalidUserDto = errors.New("invalid user dto")
 
 func NewUser(dto UserDto) (*User, error) {
 	id, okID := dto["id"].(int)
-	name, okName := dto["name"].(string)
+	if !okID {
+		return nil, ErrInvalidUserDto
+	}
 
-	if !okID && !okName {
+	name, okName := dto["name"].(string)
+	if !okName || strings.TrimSpace(name) == ""  {
 		return nil, ErrInvalidUserDto
 	}
 
 	return &User{
-		_id:   id,
-		_name: name,
+		id:   id,
+		name: name,
 	}, nil
 }
 
 func (u *User) ID() int {
-	return u._id
+	return u.id
 }
 
 func (u *User) Name() string {
 	u.mu.RLock()
 	defer u.mu.RUnlock()
 
-	return u._name
+	return u.name
 }
 
 func (u *User) SetName(name string) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
-	u._name = name
+	u.name = name
 }
