@@ -1,6 +1,8 @@
 package main
 
 import (
+	"sync"
+
 	"golang.org/x/exp/maps"
 )
 
@@ -18,6 +20,7 @@ type CacheStats struct {
 }
 
 type LRUCache struct {
+	mu sync.RWMutex
 	capacity int
 	byKey map[string]*CacheEntry
 	head *CacheEntry
@@ -42,6 +45,9 @@ func NewLRUCache(capacity int) *LRUCache {
 }
 
 func (c *LRUCache) Get(key string) (any, bool) {
+	c.mu.Lock()
+	defer c.mu.	Unlock()
+	
 	entry, ok := c.byKey[key];
 	if  !ok {
 		c.stats.Misses++
@@ -54,6 +60,9 @@ func (c *LRUCache) Get(key string) (any, bool) {
 }
 
 func (c *LRUCache) Put(key string, value any) {
+	c.mu.Lock()
+	defer c.mu.	Unlock()
+	
 	if entry, ok := c.byKey[key]; ok {
 		c.update(entry, value)
 		return 
@@ -63,14 +72,23 @@ func (c *LRUCache) Put(key string, value any) {
 }
 
 func (c *LRUCache) Len() int {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	
 	return len(c.byKey)
 }
 
 func (c *LRUCache) Stats() CacheStats {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	
 	return c.stats
 }
 
 func (c *LRUCache) HitRate() float64 {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	
 	total := c.stats.Hits + c.stats.Misses 
 	if total <= 0 {
 		return 0.0
@@ -80,7 +98,10 @@ func (c *LRUCache) HitRate() float64 {
 }
 
 func (c *LRUCache) Keys() []string {
-	if c.Len() > 0 {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	
+	if len(c.byKey) > 0 {
 		return maps.Keys(c.byKey)
 	}
 	
@@ -88,6 +109,9 @@ func (c *LRUCache) Keys() []string {
 }
 
 func (c *LRUCache) Clear() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	
 	maps.Clear(c.byKey)
 	c.head = &CacheEntry{}	
 	c.foot = &CacheEntry{}
@@ -97,6 +121,9 @@ func (c *LRUCache) Clear() {
 }
 
 func (c *LRUCache) Delete(key string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	
 	entry, ok := c.byKey[key]
 	
 	if !ok {
@@ -115,6 +142,9 @@ func (c *LRUCache) Delete(key string) bool {
 }
 
 func (c *LRUCache) Contains(key string) bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	
 	if _, ok := c.byKey[key]; ok {
 		return true
 	} 
@@ -123,6 +153,9 @@ func (c *LRUCache) Contains(key string) bool {
 }
 
 func (c *LRUCache) Clone() *LRUCache {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	
 	clone := NewLRUCache(c.capacity)
 	entry := c.head.next
 	newEntry := clone.head
